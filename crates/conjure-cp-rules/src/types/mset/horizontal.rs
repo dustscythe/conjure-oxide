@@ -85,7 +85,7 @@ fn frequency(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 
 /// Count positions, including repetitions, once all entries are defined.
 /// `|mset(x,y)| ~~> 2`.
-#[register_rule("Minion", 8700, [Card])]
+#[register_rule("Base", 8700, [Card])]
 fn multiset_literal_size(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Card(_, source) = expr else {
         return Err(RuleNotApplicable);
@@ -107,7 +107,7 @@ fn multiset_literal_size(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 /// Compare a multiset with a literal containing decision expressions.
 /// `mset(x,y) = m ~~> |m| = 2 /\ freq(m,x) = freq(mset(x,y),x) /\ freq(m,y) = freq(mset(x,y),y)`
 /// once both sides are defined. Equal sizes rule out extra values in `m`.
-#[register_rule("Minion", 8700, [Eq])]
+#[register_rule("Base", 8700, [Eq])]
 fn multiset_literal_equality(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Eq(_, lhs, rhs) = expr else {
         return Err(RuleNotApplicable);
@@ -149,7 +149,7 @@ fn multiset_literal_equality(expr: &Expr, _: &SymbolTable) -> ApplicationResult 
 
 /// Compare multiplicities when the two storage layouts or alphabets differ.
 /// `a = b ~~> forAll x : D . freq(a,x) = freq(b,x)` over both alphabets.
-#[register_rule("Minion", 8550, [Eq])]
+#[register_rule("Base", 8550, [Eq])]
 fn compare_multisets(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     use conjure_cp::ast::{EssenceValue, EssenceValueSet};
 
@@ -187,7 +187,7 @@ fn compare_multisets(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 }
 
 /// `a != b ~~> !(a = b)` for total multisets.
-#[register_rule("Minion", 8600, [Neq])]
+#[register_rule("Base", 8600, [Neq])]
 fn multiset_inequality(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Neq(_, a, b) = expr else {
         return Err(RuleNotApplicable);
@@ -210,7 +210,7 @@ fn multiset_inequality(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 /// `|a intersect b| ~~> sum([freq(a intersect b,x) | x : D])`.
 /// `|toSet(a)| ~~> sum([toInt(freq(a,x)>0) | x : D])`.
 /// `x in (a - b) ~~> freq(a - b,x) > 0` for finite multisets.
-#[register_rule("Minion", 8900, [Card, In])]
+#[register_rule("Base", 8900, [Card, In])]
 fn multiset_operation(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let (Expr::Card(_, source) | Expr::In(_, _, source)) = expr else {
         return Err(RuleNotApplicable);

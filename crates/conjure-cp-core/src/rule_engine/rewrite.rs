@@ -1810,9 +1810,26 @@ fn contains_abstract_literal(expression: &Expr) -> bool {
     })
 }
 
+/// Whether any subexpression is an integer. A comprehension has its own scope, so assume it does.
+fn computes_with_integers(expression: &Expr) -> bool {
+    expression.any_expression(|expr| {
+        matches!(
+            expr,
+            Expr::Comprehension(..)
+                | Expr::ToInt(..)
+                | Expr::Atomic(_, Atom::Literal(crate::ast::Literal::Int(_)))
+        )
+    })
+}
+
 /// Keep representation rules for every expression that can introduce a
 /// structured auxiliary, including a scalar objective such as `[(x,y)][i][1]`.
 fn model_needs_abstract_repr_rules(model: &Model) -> bool {
+    // A model with only Boolean finds can still compute with integers, e.g. `toInt(b) * 2 <= 1`.
+    // SAT needs a representation for any integer auxiliary introduced on the way.
+    if crate::settings::ints_need_representation() && computes_with_integers(model.root()) {
+        return true;
+    }
     for (_, decl) in model.symbols().iter_local() {
         if decl
             .domain()

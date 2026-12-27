@@ -24,6 +24,13 @@ fn alldiff_as_smt_distinct(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::AllDifferent(_, m) = expr else {
         return Err(RuleNotApplicable);
     };
+    // A filtered list has no fixed entries to pass to `distinct`. Leave it to
+    // `filtered_all_different`, which compares the entries that are present.
+    if m.with_resolved(|list| matches!(list, Expr::Comprehension(..)))
+        .unwrap_or(false)
+    {
+        return Err(RuleNotApplicable);
+    }
     Ok(RuleEffect::pure(Expr::SmtDistinct(
         Metadata::new(),
         m.clone(),

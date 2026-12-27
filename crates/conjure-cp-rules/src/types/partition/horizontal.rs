@@ -65,7 +65,7 @@ fn project_parts(parts: &[Vec<Expr>], value: Expr) -> Expr {
 /// Project each partition before selecting a set, preserving the matrix labels
 /// and any bounds guard. For a one-dimensional matrix literal,
 /// `parts([p,q][i]) ~~> [parts(p),parts(q)][i]` and likewise for participants.
-#[register_rule("Minion", 8900, [Parts, Participants])]
+#[register_rule("Base", 8900, [Parts, Participants])]
 fn project_indexed_partition(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let (partition, project) = match expr {
         Expr::Parts(_, p) => (p, Expr::Parts as fn(_, _) -> _),

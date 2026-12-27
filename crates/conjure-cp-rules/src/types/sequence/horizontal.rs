@@ -125,7 +125,7 @@ fn is_reference(expr: &Expr) -> bool {
 
 /// Compare the first differing active position, then the lengths for a shared prefix.
 /// `x < y ~~> (|x| < |y|)` when either sequence is a prefix of the other.
-#[register_rule("Minion", 9500, [Lt, Leq, Gt, Geq])]
+#[register_rule("Base", 9500, [Lt, Leq, Gt, Geq])]
 fn sequence_order(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     use conjure_cp::essence_expr;
     let (left, right) = match expr {

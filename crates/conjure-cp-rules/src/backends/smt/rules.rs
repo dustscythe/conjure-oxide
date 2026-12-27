@@ -1,3 +1,4 @@
+use crate::types::set::defer_set_lowering;
 use conjure_cp::ast::comprehension::ComprehensionQualifier;
 use conjure_cp::ast::{Expression as Expr, *};
 use conjure_cp::rule_engine::{
@@ -321,6 +322,9 @@ fn unwrap_set_eq(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
         )
     };
     if literal_set(a) && literal_set(b) {
+        return Err(RuleNotApplicable);
+    }
+    if defer_set_lowering(a) || defer_set_lowering(b) {
         return Err(RuleNotApplicable);
     }
 

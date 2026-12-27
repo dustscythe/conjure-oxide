@@ -1,0 +1,4 @@
+find f : function int(1..2) --> int(0..1)
+find b : bool
+such that b <-> f(1) > 0,
+          |f| < 2

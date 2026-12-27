@@ -345,7 +345,7 @@ pub(super) fn membership_from_positions(
 /// Compare partial functions by definedness and the images at their shared keys.
 /// `f = g ~~> and([ (k in defined(f)) = (k in defined(g)) /\
 /// ((k in defined(f)) -> f(k) = g(k)) | k : K ])` over both key domains.
-#[register_rule("Minion", 8500, [Eq, Neq])]
+#[register_rule("Base", 8500, [Eq, Neq])]
 fn compare_functions(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     use conjure_cp::ast::{EssenceValue, EssenceValueSet};
     use conjure_cp::{essence_expr, into_matrix_expr};
@@ -389,7 +389,7 @@ fn compare_functions(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 }
 
 /// `range(function(k --> x, l --> y)) ~~> {x, y}` when equal keys have equal images.
-#[register_rule("Minion", 8900, [Range])]
+#[register_rule("Base", 8900, [Range])]
 fn range_of_literal(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Range(_, function) = expr else {
         return Err(RuleNotApplicable);

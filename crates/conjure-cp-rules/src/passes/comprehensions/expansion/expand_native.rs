@@ -32,10 +32,17 @@ pub fn expand_native(
     // to one concrete value per branch -- computing it later, from an already-narrowed branch's
     // own (possibly single-valued) result, would make the skip value equal to that one value
     // instead of a bound safe for every possible element, corrupting the guard.
-    let min_max_skip_value = min_max_skip_value(
-        &comprehension.return_expression,
-        comprehension.skip_operator,
-    )?;
+    //
+    // Nothing is guarded out without a symbolic guard. A set inside `min([sum(s) | i : D])` has no
+    // bounds until it is represented, so do not ask for a skip value that has no use.
+    let min_max_skip_value = if super::comprehension_has_non_quantified_guards(&comprehension) {
+        min_max_skip_value(
+            &comprehension.return_expression,
+            comprehension.skip_operator,
+        )?
+    } else {
+        None
+    };
     expand_qualifiers(
         &comprehension,
         0,

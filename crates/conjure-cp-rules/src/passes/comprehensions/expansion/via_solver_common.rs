@@ -155,8 +155,11 @@ pub(super) fn min_max_skip_value(
         GroundDomain::Matrix(element, _, _) => element.as_ref(),
         scalar => scalar,
     };
-    let GroundDomain::Int(ranges, _) = element else {
-        return Err(not_supported());
+    let ranges = match element {
+        GroundDomain::Int(ranges, _) => ranges,
+        // The value is undefined whenever it is included, so any skip value will do.
+        GroundDomain::Empty(_) => return Ok(Some(Literal::Int(0))),
+        _ => return Err(not_supported()),
     };
     let spanning = Range::spanning(ranges);
     Ok(Some(Literal::Int(

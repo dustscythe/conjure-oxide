@@ -65,7 +65,7 @@ fn compare_rows(a: &Expr, b: &Expr, negate: bool) -> Result<Expr, ApplicationErr
 }
 
 /// `r = s ~~> and([(t in r) = (t in s) | t : T])` for decision relations.
-#[register_rule("Minion", 8500, [Eq, Neq])]
+#[register_rule("Base", 8500, [Eq, Neq])]
 fn compare_decision_relations(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let (a, b, negate) = crate::shared::utils::as_eq_or_neq(expr)?;
     if !matches!(

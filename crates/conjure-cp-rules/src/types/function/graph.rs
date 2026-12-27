@@ -11,7 +11,7 @@ use conjure_cp::rule_engine::{
 use conjure_cp::{essence_expr, into_matrix_expr, matrix_expr};
 
 /// Test for a mapping before using its image, which can be undefined.
-pub(super) fn defined(f: &Expr, k: &Moo<Expr>) -> Expr {
+pub(crate) fn defined(f: &Expr, k: &Moo<Expr>) -> Expr {
     Expr::In(
         Metadata::new(),
         k.clone(),
@@ -53,7 +53,7 @@ fn maps(f: &Moo<Expr>, key: &Moo<Expr>, value: &Moo<Expr>) -> Expr {
 /// `[e | p <- f] ~~> [e | p : (K,V), p in f]`.
 /// For a partial expression `f(i)`, require a valid graph at every reachable `i`.
 /// `[e | i : D, g, p <- f(i)] ~~> {[e | i : D, g, p : (K,V), p in f(i)] @ and([valid(f(i)) | i : D, g])}`.
-#[register_rule("Minion", 8600, [Comprehension])]
+#[register_rule("Base", 8600, [Comprehension])]
 fn function_generator(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     crate::passes::comprehensions::membership::lower_guarded_membership_generator(
         expr,
@@ -82,7 +82,7 @@ fn graph_guard(source: &Expr) -> Option<Expr> {
 }
 
 /// `image(restrict(f,D),x) ~~> {image(f,x) @ x in D}`.
-#[register_rule("Minion", 8900, [Image / Restrict])]
+#[register_rule("Base", 8900, [Image / Restrict])]
 fn restricted_image(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Image(_, restricted, key) = expr else {
         return Err(RuleNotApplicable);
@@ -115,7 +115,7 @@ fn contains_mapping(f: &Moo<Expr>, member: &Moo<Expr>) -> Expr {
 /// `y in imageSet(f,x) ~~> x in defined(f) /\ f(x) = y`.
 /// `x in preImage(f,y) ~~> y in imageSet(f,x)`.
 /// `x in defined(restrict(f,D)) ~~> x in defined(f) /\ x in D`.
-#[register_rule("Minion", 8900, [In])]
+#[register_rule("Base", 8900, [In])]
 fn graph_membership(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::In(_, member, source) = expr else {
         return Err(RuleNotApplicable);
@@ -167,7 +167,7 @@ fn graph_membership(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 /// `|imageSet(f,x)| ~~> toInt(x in defined(f))`.
 /// `|preImage(f,y)| ~~> sum([toInt(x in preImage(f,y)) | x : K])`.
 /// `|toSet(f)| ~~> |f|` for functions and relations, likewise for graph conversions.
-#[register_rule("Minion", 8900, [Card])]
+#[register_rule("Base", 8900, [Card])]
 fn graph_cardinality(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Card(_, source) = expr else {
         return Err(RuleNotApplicable);
@@ -218,7 +218,7 @@ fn graph_cardinality(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 
 /// `inverse(f,g) ~~> and([k in defined(f) -> g(f(k)) = k | k : K]) /\ ...`
 /// Equal cardinalities rule out additional mappings in the reverse graph.
-#[register_rule("Minion", 8800, [Inverse])]
+#[register_rule("Base", 8800, [Inverse])]
 fn inverse_graphs(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Inverse(_, a, b) = expr else {
         return Err(RuleNotApplicable);
@@ -261,7 +261,7 @@ fn inverse_graphs(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 
 /// `f = function(k --> v) ~~> |f| = 1 /\ v in imageSet(f,k)`.
 /// Counting the distinct constant mappings excludes additional keys.
-#[register_rule("Minion", 8650, [Eq,Neq])]
+#[register_rule("Base", 8650, [Eq,Neq])]
 fn compare_constant_graph(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let (a, b, negate) = as_eq_or_neq(expr)?;
     for (f, literal) in [(a, b), (b, a)] {

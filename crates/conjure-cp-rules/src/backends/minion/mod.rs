@@ -1696,7 +1696,7 @@ fn introduce_poweq(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
 /// Compare only pairs present in a decision-filtered comprehension.
 /// `allDifferent([x[i] | i : int(1..2), g[i]]) ~~> (g[1] /\ g[2]) -> x[1] != x[2]`.
 /// With `allDifferentExcept`, an equal pair may also share the exempt value.
-#[register_rule("Minion", 1997, [AllDifferent, AllDifferentExcept])]
+#[register_rule(["Minion", "SAT", "Smt"], 1997, [AllDifferent, AllDifferentExcept])]
 fn filtered_all_different(expr: &Expr, symbols: &SymbolTable) -> ApplicationResult {
     use crate::passes::comprehensions::expansion::filtered_matrix_items;
 
