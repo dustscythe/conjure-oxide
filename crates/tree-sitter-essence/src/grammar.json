@@ -7101,6 +7101,10 @@
             "members": [
               {
                 "type": "SYMBOL",
+                "name": "arithmetic_expr"
+              },
+              {
+                "type": "SYMBOL",
                 "name": "annotation_expr"
               },
               {
@@ -7159,6 +7163,10 @@
           "content": {
             "type": "CHOICE",
             "members": [
+              {
+                "type": "SYMBOL",
+                "name": "arithmetic_expr"
+              },
               {
                 "type": "SYMBOL",
                 "name": "annotation_expr"
@@ -9214,8 +9222,17 @@
             "type": "FIELD",
             "name": "left",
             "content": {
-              "type": "SYMBOL",
-              "name": "atom"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "atom"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "sub_arith_expr"
+                }
+              ]
             }
           },
           {
@@ -9239,8 +9256,17 @@
             "type": "FIELD",
             "name": "right",
             "content": {
-              "type": "SYMBOL",
-              "name": "atom"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "atom"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "sub_arith_expr"
+                }
+              ]
             }
           }
         ]

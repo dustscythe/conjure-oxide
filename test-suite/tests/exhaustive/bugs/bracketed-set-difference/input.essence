@@ -1,0 +1,4 @@
+find a, b, c : set of int(1..2)
+find x : int(1..2)
+such that x in (a - b),
+          |(a - b) union c| = 1
