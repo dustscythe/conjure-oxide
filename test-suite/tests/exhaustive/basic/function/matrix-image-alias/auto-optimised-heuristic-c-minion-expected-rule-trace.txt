@@ -70,15 +70,15 @@ f#explicit_1
 
 --
 
-SafeIndex(f#explicit_1,[indexOf([1;int(1..1)], 1)])[3]
+SafeIndex(f#explicit_1,[1])[3]
    ~~> index_to_bubble ([("Bubble", 6000)])
-SafeIndex(SafeIndex(f#explicit_1,[indexOf([1;int(1..1)], 1)]),[3])
+SafeIndex(SafeIndex(f#explicit_1,[1]),[3])
 
 --
 
-SafeIndex(f#explicit_1,[indexOf([1;int(1..1)], 1)])
+SafeIndex(f#explicit_1,[1])
    ~~> index_matrix_components ([("ReprMatrixComponents", 5000)])
-SafeIndex([f#explicit_1#components_1;int(1..)],[sum([product([1,(indexOf([1;int(1..1)], 1) - 1);int(1..)]),1;int(1..)])])
+f#explicit_1#components_1
 
 --
 
@@ -88,9 +88,9 @@ f#explicit_1#components_1
 
 --
 
-SafeIndex(f#explicit_1,[indexOf([1;int(1..1)], 1)])
+SafeIndex(f#explicit_1,[1])
    ~~> index_matrix_components ([("ReprMatrixComponents", 5000)])
-SafeIndex([f#explicit_1#components_1;int(1..)],[sum([product([1,(indexOf([1;int(1..1)], 1) - 1);int(1..)]),1;int(1..)])])
+f#explicit_1#components_1
 
 --
 
