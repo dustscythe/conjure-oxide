@@ -503,6 +503,9 @@ fn to_aux_var_domain(expr: &Expr) -> Option<DomainPtr> {
     if matches!(
         expr,
         Expr::Union(..) | Expr::Intersect(..) | Expr::Difference(..)
+    ) && matches!(
+        expr.try_return_type(),
+        Some(conjure_cp::ast::ReturnType::Set(_))
     ) {
         return None;
     }

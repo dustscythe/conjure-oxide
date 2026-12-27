@@ -41,10 +41,12 @@ pub(super) fn bounded_i32_domain_for_matrix_literal_monotonic(
     //
     // +,-,/,* are all monotone, so this assumption should be fine for now...
 
-    // Minion treats a Boolean as 0 or 1, so `toInt(b) * x` may already read `b * x`.
+    // Minion treats a Boolean as 0 or 1, so `toInt(b) * x` may already read `b * x`. A constant would
+    // have become a number, so `true` is still a type error.
+    let is_constant = |expr: &Expression| matches!(expr, Expression::Atomic(_, Atom::Literal(_)));
     let bounds = |expr: &Expression| match expr.domain_of()?.resolve().ok()?.as_ref() {
         GroundDomain::Int(ranges, _) => range_vec_bounds_i32(ranges),
-        GroundDomain::Bool => Some((0, 1)),
+        GroundDomain::Bool if !is_constant(expr) => Some((0, 1)),
         _ => None,
     };
     let (mut current_min, mut current_max) = bounds(&exprs.pop()?)?;
