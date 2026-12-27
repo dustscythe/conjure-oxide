@@ -1,0 +1,5 @@
+find s : set of int(1..2)
+find m : matrix indexed by [int(0..1)] of set (size 1) of int(1..2)
+find i : int(0..1)
+such that s = m[0],
+          s subsetEq m[i]

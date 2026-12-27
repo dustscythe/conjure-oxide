@@ -13,7 +13,7 @@ use super::{defer_set_lowering, membership::set_literal_elements};
 
 /// Count unmatched occurrences, including repeats.
 /// `a subsetEq b ~~> |a - b| = 0` for multisets.
-#[register_rule("Minion", 8900, [SubsetEq])]
+#[register_rule("Base", 8900, [SubsetEq])]
 fn multiset_inclusion(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::SubsetEq(_, a, b) = expr else {
         return Err(RuleNotApplicable);

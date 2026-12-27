@@ -10,8 +10,8 @@ use super::comprehension::{Comprehension, ComprehensionQualifier};
 use super::eval::factorial_i32;
 use super::function_domains::function_size;
 use super::{
-    Atom, Domain, DomainPtr, Expression, GroundDomain, HasDomain, IntVal, MSetAttr, Moo, Range,
-    ReturnType, Typeable, UnresolvedDomain,
+    AbstractLiteral, Atom, Domain, DomainPtr, Expression, GroundDomain, HasDomain, IntVal,
+    MSetAttr, Moo, Range, ReturnType, Typeable, UnresolvedDomain,
 };
 
 /// Bound a monotone operation on a matrix by applying it to element bounds.
@@ -41,23 +41,16 @@ pub(super) fn bounded_i32_domain_for_matrix_literal_monotonic(
     //
     // +,-,/,* are all monotone, so this assumption should be fine for now...
 
-    let expr = exprs.pop()?;
-    let dom = expr.domain_of()?;
-    let resolved = dom.resolve().ok()?;
-    let GroundDomain::Int(ranges, _) = resolved.as_ref() else {
-        return None;
+    // Minion treats a Boolean as 0 or 1, so `toInt(b) * x` may already read `b * x`.
+    let bounds = |expr: &Expression| match expr.domain_of()?.resolve().ok()?.as_ref() {
+        GroundDomain::Int(ranges, _) => range_vec_bounds_i32(ranges),
+        GroundDomain::Bool => Some((0, 1)),
+        _ => None,
     };
-
-    let (mut current_min, mut current_max) = range_vec_bounds_i32(ranges)?;
+    let (mut current_min, mut current_max) = bounds(&exprs.pop()?)?;
 
     for expr in exprs {
-        let dom = expr.domain_of()?;
-        let resolved = dom.resolve().ok()?;
-        let GroundDomain::Int(ranges, _) = resolved.as_ref() else {
-            return None;
-        };
-
-        let (min, max) = range_vec_bounds_i32(ranges)?;
+        let (min, max) = bounds(&expr)?;
 
         // all the possible new values for current_min / current_max
         let minmax = op(min, current_max)?;
@@ -95,7 +88,13 @@ pub(super) fn matrix_aggregate_domain(
             let (low, high) = comprehension_counts(comp)?;
             return Some((low, high, comp.return_expression.domain_of()));
         }
-        let (element, axes) = value.domain_of()?.as_matrix()?;
+        let domain = value.domain_of()?;
+        if let Some(element) = collection_element_domain(&domain) {
+            let size = expression_size(value, &domain)?;
+            let low = u64::try_from(size.low).ok()?;
+            return Some((low, u64::try_from(size.high?).ok()?, Some(element)));
+        }
+        let (element, axes) = domain.as_matrix()?;
         if axes.len() != 1 {
             return None;
         }
@@ -132,8 +131,18 @@ pub(super) fn matrix_aggregate_domain(
     Some(Domain::int(vec![Range::Bounded(bounds.0, bounds.1)]))
 }
 
+/// The domain of the members of a set, multiset or sequence.
+fn collection_element_domain(domain: &DomainPtr) -> Option<DomainPtr> {
+    let set = domain.as_set().map(|(_, element)| element);
+    let mset = || domain.as_mset().map(|(_, element)| element);
+    let sequence = || domain.as_sequence().map(|(_, element)| element);
+    set.or_else(mset).or_else(sequence)
+}
+
 pub(super) fn matrix_element_domain(e: &Expression) -> Option<DomainPtr> {
-    let (elem_domain, _) = e.domain_of()?.as_matrix()?;
+    let domain = e.domain_of()?;
+    let elem_domain = collection_element_domain(&domain)
+        .or_else(|| domain.as_matrix().map(|(element, _)| element))?;
     elem_domain.as_ref().as_int()?;
     Some(elem_domain)
 }
@@ -473,13 +482,49 @@ fn matrix_axis_counts(expr: &Expression, axis: usize) -> Option<(u64, u64)> {
             if axis > 0 {
                 return matrix_axis_counts(source, axis + merged - 1);
             }
-            (0..merged).try_fold((1u64, 1u64), |(lo, hi), i| {
-                let (low, high) = matrix_axis_counts(source, i)?;
-                Some((lo.checked_mul(low)?, hi.checked_mul(high)?))
-            })
+            merged_axis_counts(source, merged)
         }
         _ => None,
     })?
+}
+
+/// Bound the number of entries left after flattening the first `merged` axes of a matrix.
+///
+/// `flatten([[1], [1 | b]])` has one or two entries. The rows of a literal are counted one by
+/// one, because `union_set` joins rows of different lengths and the width of the first row says
+/// nothing about the others.
+pub(super) fn merged_axis_counts(expr: &Expression, merged: usize) -> Option<(u64, u64)> {
+    let by_row = expr.with_resolved(|value| {
+        let Expression::AbstractLiteral(_, AbstractLiteral::Matrix(rows, _)) = value else {
+            // A folded comprehension can still carry an open outer axis.
+            return value.is_empty_matrix_literal().then_some(Some((0, 0)));
+        };
+        Some(rows.iter().try_fold((0u64, 0u64), |(lo, hi), row| {
+            let (low, high) = match merged {
+                1 => (1, 1),
+                _ => merged_axis_counts(row, merged - 1)?,
+            };
+            Some((lo.checked_add(low)?, hi.checked_add(high)?))
+        }))
+    })?;
+    if let Some(counts) = by_row {
+        return counts;
+    }
+    (0..merged)
+        .try_fold((1u64, 1u64), |(lo, hi), axis| {
+            let (low, high) = matrix_axis_counts(expr, axis)?;
+            Some((lo.checked_mul(low)?, hi.checked_mul(high)?))
+        })
+        .or_else(|| {
+            // Nested lists can still be labelled int(1..) after
+            // expansion. Count the realised labels on each axis.
+            let labels = super::matrix::bound_index_domains_of_expr(expr)?;
+            let size = labels
+                .get(..merged)?
+                .iter()
+                .try_fold(1u64, |size, axis| size.checked_mul(axis.length().ok()?))?;
+            Some((size, size))
+        })
 }
 
 /// Bound matrix cardinality by the number of rows, including when

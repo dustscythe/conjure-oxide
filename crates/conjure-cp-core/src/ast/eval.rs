@@ -1613,7 +1613,24 @@ fn eval_constant_inner(expr: &Expr) -> Option<Lit> {
             let ev = unwrap_expr::<EnumVariant>(expr)?;
             ev.succ().map(Lit::EnumVariant)
         }
-        Expr::ElementId(_, _, _) | Expr::IndexOf(_, _, _) => None,
+        Expr::ElementId(_, _, _) => None,
+        // The rule that introduces the lookup guards it, so an absent value has no answer here.
+        Expr::IndexOf(_, list, value) => {
+            let value = eval_constant(value)?;
+            let Lit::AbstractLiteral(list @ AbstractLiteral::Matrix(_, _)) = eval_constant(list)?
+            else {
+                return None;
+            };
+            matrix::flatten_enumerate(list)
+                .find(|(_, entry)| {
+                    Lit::slice_essence_eq(std::slice::from_ref(entry), std::slice::from_ref(&value))
+                })
+                .and_then(|(index, _)| match index.as_slice() {
+                    [label] => Some(label.clone()),
+                    // The entries are matrices themselves, which this enumeration takes apart.
+                    _ => None,
+                })
+        }
         // Needs the target's domain to expand, which this function has no access to; the
         // fallback rewrite rule (passes::attribute_as_constraint) handles expansion instead.
         Expr::AttributeAsConstraint(..)

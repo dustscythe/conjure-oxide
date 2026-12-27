@@ -1,0 +1,2 @@
+find f : function (total) set (size 1) of int(1..2) --> set (size 1) of int(1..2)
+such that f({1}) = {2}

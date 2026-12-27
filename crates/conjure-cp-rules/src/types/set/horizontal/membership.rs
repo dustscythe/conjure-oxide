@@ -6,6 +6,8 @@ use conjure_cp::{
     },
 };
 
+use super::defer_set_lowering;
+
 /// `x in (a intersect b)` becomes membership in both operands.
 #[register_rule("Base", 8700, [In])]
 fn membership_in_intersection(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
@@ -15,6 +17,9 @@ fn membership_in_intersection(expr: &Expr, _: &SymbolTable) -> ApplicationResult
     let Expr::Intersect(_, a, b) = collection.as_ref() else {
         return Err(RuleNotApplicable);
     };
+    if defer_set_lowering(collection) {
+        return Err(RuleNotApplicable);
+    }
     Ok(RuleEffect::pure(Expr::And(
         Metadata::new(),
         Moo::new(into_matrix_expr![vec![
@@ -33,6 +38,9 @@ fn membership_in_union(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Union(_, a, b) = collection.as_ref() else {
         return Err(RuleNotApplicable);
     };
+    if defer_set_lowering(collection) {
+        return Err(RuleNotApplicable);
+    }
     Ok(RuleEffect::pure(Expr::Or(
         Metadata::new(),
         Moo::new(into_matrix_expr![vec![
@@ -54,6 +62,9 @@ fn membership_in_set_literal(expr: &Expr, _: &SymbolTable) -> ApplicationResult 
         return Err(RuleNotApplicable);
     };
 
+    if defer_set_lowering(collection) {
+        return Err(RuleNotApplicable);
+    }
     let elements = set_literal_elements(collection).ok_or(RuleNotApplicable)?;
 
     if minion_w_inset_applies(&elements) {
@@ -69,6 +80,9 @@ fn membership_in_integer_set_literal(expr: &Expr, _: &SymbolTable) -> Applicatio
     let Expr::In(_, member, collection) = expr else {
         return Err(RuleNotApplicable);
     };
+    if defer_set_lowering(collection) {
+        return Err(RuleNotApplicable);
+    }
     let elements = set_literal_elements(collection).ok_or(RuleNotApplicable)?;
     if !minion_w_inset_applies(&elements) {
         return Err(RuleNotApplicable);
@@ -172,13 +186,14 @@ mod tests {
 /// Select a set by its original label, after any bounds guard has been separated.
 /// `x in [a,b][i] ~~> (i=1 /\ x in a) \/ (i=2 /\ x in b)`.
 /// `a[i] = s ~~> or([i = j /\ a[j] = s | j : I])` for labels I.
+/// `a[i] subsetEq s ~~> or([i = j /\ a[j] subsetEq s | j : I])`, and the same with `a[i]` on the right.
 /// `|a[i]| ~~> [|s| | s <- a][i]` retaining the same labels.
-#[register_rule("Minion", 8600, [In, Card, Eq, Neq])]
+#[register_rule("Base", 8600, [In, Card, Eq, Neq, SubsetEq])]
 fn indexed_set_operation(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     use conjure_cp::ast::{ReturnType, eval_constant};
     let (set, other) = match expr {
         Expr::In(_, _, set) | Expr::Card(_, set) => (set, None),
-        Expr::Eq(_, a, b) | Expr::Neq(_, a, b) => {
+        Expr::Eq(_, a, b) | Expr::Neq(_, a, b) | Expr::SubsetEq(_, a, b) => {
             if matches!(a.as_ref(), Expr::SafeIndex(..)) {
                 (a, Some(b))
             } else {
@@ -243,6 +258,10 @@ fn indexed_set_operation(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
                     other.as_ref().clone(),
                 )
             }
+            Expr::SubsetEq(_, a, b) if std::ptr::eq(set, a) => {
+                Expr::SubsetEq(Metadata::new(), Moo::new(entry), b.clone())
+            }
+            Expr::SubsetEq(_, a, _) => Expr::SubsetEq(Metadata::new(), a.clone(), Moo::new(entry)),
             _ => return Err(RuleNotApplicable),
         };
         choices.push(Expr::And(

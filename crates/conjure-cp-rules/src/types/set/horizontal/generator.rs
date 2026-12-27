@@ -1,6 +1,11 @@
-use crate::passes::comprehensions::membership::lower_membership_generator;
-use conjure_cp::ast::{Expression as Expr, ReturnType, SymbolTable, Typeable};
+use crate::passes::comprehensions::membership::lower_guarded_membership_generator;
+use crate::types::function::graph::defined;
+use crate::types::matrix::bubble::entry_exists;
+use conjure_cp::ast::{
+    AbstractLiteral, Expression as Expr, Metadata, Moo, ReturnType, SymbolTable, Typeable,
+};
 use conjure_cp::rule_engine::{ApplicationResult, register_rule};
+use conjure_cp::{essence_expr, into_matrix_expr};
 
 /// Lower iteration over a set to finite-domain iteration guarded by membership.
 ///
@@ -14,9 +19,54 @@ use conjure_cp::rule_engine::{ApplicationResult, register_rule};
 /// unexpanded -- this is exactly what `A subsetEq B` desugars into, `and([ i in B | i <- A ])`).
 #[register_rule("Base", 8600, [Comprehension])]
 fn lower_set_expression_generator(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
-    lower_membership_generator(expr, |source| {
-        matches!(source.return_type(), ReturnType::Set(_))
-    })
+    lower_guarded_membership_generator(
+        expr,
+        |source| matches!(source.return_type(), ReturnType::Set(_)),
+        // Nothing encloses a generator source to expand it first. Without this check,
+        // `i <- {1 / x}` would generate no values when `x` is 0, instead of being undefined.
+        source_defined,
+    )
+}
+
+/// When the set a generator iterates over is defined, or nothing if no check is known to be needed.
+///
+/// `source = source` would say the same, but comparing two sets iterates over them, which asks for
+/// this check again without end. Each check here is about a smaller expression than its source.
+fn source_defined(source: &Expr) -> Option<Expr> {
+    if source.is_safe_resolving_lettings() {
+        return None;
+    }
+    let all = |checks: Vec<Expr>| match checks.len() {
+        0 | 1 => checks.into_iter().next(),
+        _ => Some(Expr::And(
+            Metadata::new(),
+            Moo::new(into_matrix_expr![checks]),
+        )),
+    };
+    source.with_resolved(|source| match source {
+        Expr::AbstractLiteral(_, AbstractLiteral::Set(members)) => all(members
+            .iter()
+            .filter(|member| !member.is_safe_resolving_lettings())
+            .filter_map(|member| match member.return_type() {
+                ReturnType::Set(_) => source_defined(member),
+                _ => Some(essence_expr!(&member = &member)),
+            })
+            .collect()),
+        Expr::Union(_, a, b) | Expr::Intersect(_, a, b) | Expr::Difference(_, a, b) => all([a, b]
+            .into_iter()
+            .filter_map(|set| source_defined(set))
+            .collect()),
+        Expr::Image(_, function, argument)
+            if matches!(
+                function.return_type(),
+                ReturnType::Function(..) | ReturnType::Sequence(_)
+            ) =>
+        {
+            Some(defined(function, argument))
+        }
+        Expr::UnsafeIndex(_, matrix, indices) => entry_exists(matrix, indices),
+        _ => None,
+    })?
 }
 
 #[cfg(test)]

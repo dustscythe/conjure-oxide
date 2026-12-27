@@ -42,8 +42,8 @@ use super::expression_domains::{
     absolute_integer_domain, binary_integer_domain,
     bounded_i32_domain_for_matrix_literal_monotonic, division_domain,
     empty_matrix_integer_element_domain, expression_size, factorial_domain, get_function_codomain,
-    matrix_aggregate_domain, matrix_element_domain, modulo_domain, mset_union_result_domain,
-    power_integer_domain, sum_domain_of_child,
+    matrix_aggregate_domain, matrix_element_domain, merged_axis_counts, modulo_domain,
+    mset_union_result_domain, power_integer_domain, sum_domain_of_child,
 };
 use super::function_domains::{
     defined_domain, function_size, image_set_domain, pre_image_domain, range_domain,
@@ -1198,31 +1198,11 @@ impl Expression {
                 };
                 // Only the merged prefix gets new labels. The tail can still contain
                 // a parameterised index domain.
-                let prefix = axes.get(..merged)?;
-                let count = if m.is_empty_matrix_literal() {
-                    // A folded comprehension can still carry an open outer axis.
-                    Some(0)
-                } else {
-                    prefix
-                        .iter()
-                        .try_fold(1_u64, |size, axis| {
-                            size.checked_mul(axis.resolve().ok()?.length().ok()?)
-                        })
-                        .or_else(|| {
-                            // Nested lists can still be labelled int(1..) after
-                            // expansion. Count the realised labels on each axis.
-                            let labels = matrix::bound_index_domains_of_expr(m)?;
-                            labels
-                                .get(..merged)?
-                                .iter()
-                                .try_fold(1_u64, |size, axis| size.checked_mul(axis.length().ok()?))
-                        })
-                };
                 // A filtered matrix can have a known rank before its length
                 // is known. Keep the same open first axis as a comprehension.
-                let first = match count {
-                    Some(n) => Range::Bounded(1, i32::try_from(n).ok()?),
-                    None => Range::UnboundedR(1),
+                let first = match merged_axis_counts(m, merged) {
+                    Some((low, high)) if low == high => Range::Bounded(1, i32::try_from(low).ok()?),
+                    _ => Range::UnboundedR(1),
                 };
                 let mut indices = vec![Domain::int(vec![first])];
                 indices.extend_from_slice(&axes[merged..]);
@@ -1729,6 +1709,7 @@ impl Expression {
                 if elements.list_len().is_none_or(|length| length == 0))
             || matches!(expr, Expression::Image(_, subject, argument)
                     if image_can_be_undefined(subject, argument))
+            || matches!(expr, Expression::Comprehension(_, comp) if comp.can_be_undefined())
             || self.has_collection_literal_guard()
     }
 

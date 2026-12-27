@@ -1,0 +1,4 @@
+find f : function int(1..2) --> set of int(1..1)
+find b, c : bool
+such that b <-> f(0) != {1},
+          c <-> f(1) != {1}

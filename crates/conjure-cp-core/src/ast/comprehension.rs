@@ -75,6 +75,27 @@ impl Comprehension {
             )
     }
 
+    /// Whether an undefined term can escape this comprehension once it is expanded.
+    ///
+    /// The value of `sum([1 / x | i : int(1..2)])` is undefined when `x` is 0. A Boolean return
+    /// expression or guard contains its own undefined terms, so `and([1 / x = 1 | i : int(1..2)])`
+    /// is always defined. An undefined generator source leaves nothing to iterate over.
+    pub fn can_be_undefined(&self) -> bool {
+        let returns_bool = self.return_expression.try_return_type() == Some(ReturnType::Bool);
+        (!returns_bool && !self.return_expression.is_safe())
+            || self.qualifiers.iter().any(|qualifier| match qualifier {
+                ComprehensionQualifier::ExpressionGenerator { ptr } => ptr
+                    .as_quantified_expr()
+                    .is_some_and(|source| !source.is_safe()),
+                ComprehensionQualifier::Letting { ptr } => {
+                    ptr.as_value_letting().is_some_and(|value| !value.is_safe())
+                }
+                ComprehensionQualifier::Generator { .. } | ComprehensionQualifier::Condition(_) => {
+                    false
+                }
+            })
+    }
+
     /// Match generator sources in qualifier order, following aliases in declarations.
     /// Only the matched result escapes the read guard. Matrix substitution can
     /// search backwards with `next_back()` when later sources depend on earlier ones.
@@ -389,15 +410,39 @@ impl ComprehensionBuilder {
 }
 
 /// True iff the guard does not reference non-quantified decision variables.
+///
+/// A nested comprehension keeps its names in its own scope, so look inside it too:
+/// `or([x <= q | q : int(1..2)])` depends on `x`.
 fn is_quantified_guard(
     symbols: &SymbolTable,
     quantified_variables: &BTreeSet<Name>,
     guard: &Expression,
 ) -> bool {
-    guard.universe_bi().iter().all(|name| {
+    let known = guard.universe_bi().iter().all(|name| {
         quantified_variables.contains(name)
             || symbols
                 .lookup(name)
                 .is_some_and(|decl| decl.category_of() != Category::Decision)
-    })
+    });
+    known
+        && Biplate::<Comprehension>::children_bi(guard)
+            .iter()
+            .all(|nested| {
+                let symbols = nested.symbols();
+                let mut quantified = quantified_variables.clone();
+                quantified.extend(nested.quantified_vars());
+                let is_quantified =
+                    |expr: &Expression| is_quantified_guard(&symbols, &quantified, expr);
+                is_quantified(&nested.return_expression)
+                    && nested.qualifiers.iter().all(|qualifier| match qualifier {
+                        ComprehensionQualifier::Condition(condition) => is_quantified(condition),
+                        ComprehensionQualifier::ExpressionGenerator { ptr } => ptr
+                            .as_quantified_expr()
+                            .is_some_and(|source| is_quantified(&source)),
+                        ComprehensionQualifier::Letting { ptr } => ptr
+                            .as_value_letting()
+                            .is_some_and(|value| is_quantified(&value)),
+                        ComprehensionQualifier::Generator { .. } => true,
+                    })
+            })
 }

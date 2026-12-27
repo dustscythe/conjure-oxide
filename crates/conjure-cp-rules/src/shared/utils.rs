@@ -1,13 +1,15 @@
 use std::collections::VecDeque;
 
+use crate::passes::comprehensions::expansion::replace_declaration_ptrs_in_expr;
 use conjure_cp::ast::{
     AbstractLiteral, Atom, DeclarationPtr, DomainPtr, Expression as Expr, GroundDomain, Literal,
     Metadata, Moo, Range, Reference, SymbolTable,
     categories::{Category, CategoryOf},
     comprehension::{Comprehension, ComprehensionQualifier},
     records::Field,
+    serde::HasId as _,
 };
-use conjure_cp::collections::{HashSet, HashSetExt};
+use conjure_cp::collections::{HashMap, HashMapExt, HashSet, HashSetExt};
 use conjure_cp::representation::get_applicable_repr_by_short_name;
 use conjure_cp::rule_engine::{ApplicationError, ApplicationError::RuleNotApplicable, RuleEffect};
 use conjure_cp::{bug, bug_assert, bug_assert_eq, essence_expr, into_matrix_expr, matrix_expr};
@@ -496,6 +498,15 @@ fn to_aux_var_domain(expr: &Expr) -> Option<DomainPtr> {
         }
     }
 
+    // Set operators are lowered through membership in their operands. An auxiliary set would hide
+    // the operands from those rules.
+    if matches!(
+        expr,
+        Expr::Union(..) | Expr::Intersect(..) | Expr::Difference(..)
+    ) {
+        return None;
+    }
+
     // Avoid introducing auxvars for generic matrix indexing (can create many redundant auxvars
     // before comprehension expansion). However, keep list indexing eligible so Minion lowering
     // can introduce `element` constraints in non-equality contexts.
@@ -651,28 +662,27 @@ pub fn replace_expression_generator_source(
 
     // rewrite all uses of the original quantified declaration to the branch-local
     // generator declaration
-    comprehension.return_expression =
-        comprehension
-            .return_expression
-            .transform_bi(&|decl: DeclarationPtr| {
-                if decl == *gen_decl {
-                    replacement_ptr.clone()
-                } else {
-                    decl
-                }
-            });
-
+    //
+    // A nested comprehension keeps its references in its own scope, where a plain traversal does
+    // not reach them: `[1 | i <- a - b, or([i > j | j : D])]` uses `i` inside the filter.
+    let replacements = HashMap::from_iter([(gen_decl.id(), replacement_ptr.clone())]);
+    let rebind =
+        |expr: Expr| replace_declaration_ptrs_in_expr(expr, &replacements, &HashMap::new());
+    comprehension.return_expression = rebind(comprehension.return_expression);
     comprehension.qualifiers = comprehension
         .qualifiers
         .into_iter()
-        .map(|qualifier| {
-            qualifier.transform_bi(&|decl: DeclarationPtr| {
+        .map(|qualifier| match qualifier {
+            ComprehensionQualifier::Condition(condition) => {
+                ComprehensionQualifier::Condition(rebind(condition))
+            }
+            qualifier => qualifier.transform_bi(&|decl: DeclarationPtr| {
                 if decl == *gen_decl {
                     replacement_ptr.clone()
                 } else {
                     decl
                 }
-            })
+            }),
         })
         .collect();
 

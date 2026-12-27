@@ -1,3 +1,4 @@
+use super::defer_set_lowering;
 use crate::shared::utils::replace_expression_generator_source;
 use conjure_cp::ast::comprehension::ComprehensionQualifier;
 use conjure_cp::ast::{Atom, Metadata, ReturnType};
@@ -8,6 +9,9 @@ use conjure_cp::rule_engine::{
 };
 
 /// `[e | i <- A - B] ~~> [e | i <- A, !(i in B)]` for sets.
+///
+/// Wait while either set can be undefined: `i in B` is false for an undefined `B`, which would
+/// keep every element of `A`.
 #[register_rule("Base", 8700, [Comprehension])]
 fn difference_set(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Comprehension(_, comp) = expr else {
@@ -16,7 +20,8 @@ fn difference_set(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let (_, gen_decl, (a, b)) = comp
         .matching_generators(|source| match source {
             Expr::Difference(_, a, b)
-                if matches!(source.try_return_type(), Some(ReturnType::Set(_))) =>
+                if matches!(source.try_return_type(), Some(ReturnType::Set(_)))
+                    && !defer_set_lowering(source) =>
             {
                 Some((a.clone(), b.clone()))
             }
@@ -59,6 +64,9 @@ fn membership_in_difference(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let Expr::Difference(_, a, b) = collection.as_ref() else {
         return Err(RuleNotApplicable);
     };
+    if defer_set_lowering(collection) {
+        return Err(RuleNotApplicable);
+    }
 
     if matches!(a.try_return_type(), Some(ReturnType::MSet(_))) {
         return Err(RuleNotApplicable);

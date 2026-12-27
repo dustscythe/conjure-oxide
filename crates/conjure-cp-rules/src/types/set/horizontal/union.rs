@@ -1,3 +1,4 @@
+use super::defer_set_lowering;
 use conjure_cp::ast::ac_operators::ACOperatorKind;
 use conjure_cp::ast::comprehension::ComprehensionQualifier;
 use conjure_cp::ast::{Atom, Metadata, ReturnType};
@@ -29,7 +30,8 @@ fn union_set(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     let (_, gen_decl, (a, b)) = comp
         .matching_generators(|source| match source {
             Expr::Union(_, a, b)
-                if matches!(source.try_return_type(), Some(ReturnType::Set(_))) =>
+                if matches!(source.try_return_type(), Some(ReturnType::Set(_)))
+                    && !defer_set_lowering(source) =>
             {
                 Some((a.clone(), b.clone()))
             }

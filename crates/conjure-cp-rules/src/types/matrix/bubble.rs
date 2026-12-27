@@ -95,6 +95,15 @@ fn index_bubble_condition(
     Ok(conjoin_guards(bubble_constraints))
 }
 
+/// When a matrix entry exists, or nothing if its index is always in range or cannot be checked yet.
+pub(crate) fn entry_exists(matrix: &Expression, indices: &[Expression]) -> Option<Expression> {
+    let domain = access_domain(matrix).ok()?;
+    let GroundDomain::Matrix(_, axes, _) = domain.as_ref() else {
+        return None;
+    };
+    index_bubble_condition(axes.get(..indices.len())?, indices).ok()?
+}
+
 /// Omit the bubble entirely when all selectors are known to be valid.
 fn conjoin_guards(mut checks: Vec<Expression>) -> Option<Expression> {
     match checks.len() {

@@ -1,5 +1,5 @@
 mod array;
-mod bubble;
+pub(crate) mod bubble;
 mod comparison;
 mod components;
 mod flatten;

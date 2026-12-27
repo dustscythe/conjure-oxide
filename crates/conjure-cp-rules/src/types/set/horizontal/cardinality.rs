@@ -34,7 +34,7 @@ fn cardinality_set_expression(expr: &Expr, scope: &SymbolTable) -> ApplicationRe
 
 /// Count the first occurrence of each value when a common universe cannot be enumerated.
 /// `|{a,b}| ~~> 1 + toInt(!(b = a))` for total structured expressions.
-#[register_rule("Minion", 8700, [Card])]
+#[register_rule("Base", 8700, [Card])]
 fn distinct_structured_members(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
     use conjure_cp::{essence_expr, into_matrix_expr};
     let Expr::Card(_, source) = expr else {

@@ -1,5 +1,6 @@
 use super::super::SetPacked;
 use crate::guard;
+use crate::types::set::defer_set_lowering;
 use conjure_cp::ast::{Atom, Expression as Expr, SymbolTable};
 use conjure_cp::rule_engine::{
     ApplicationError::RuleNotApplicable, ApplicationResult, RuleEffect, register_rule,
@@ -16,6 +17,10 @@ fn subseteq_packed(expr: &Expr, _: &SymbolTable) -> ApplicationResult {
             return Err(RuleNotApplicable);
         }
     );
+
+    if defer_set_lowering(rhs) {
+        return Err(RuleNotApplicable);
+    }
 
     Ok(RuleEffect::pure(lhs_repr.subset_expr((**rhs).clone())))
 }

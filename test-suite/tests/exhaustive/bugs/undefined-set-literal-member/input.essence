@@ -1,0 +1,3 @@
+find s : set (maxSize 1) of int(1..2)
+find x : int(1..2)
+such that x in {min(s), x}

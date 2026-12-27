@@ -1,0 +1,3 @@
+find a, b : set of int(1..2)
+find n : int(0..2)
+such that n = sum([1 | i <- a - b, or([i > j | j : int(1..2)])])
