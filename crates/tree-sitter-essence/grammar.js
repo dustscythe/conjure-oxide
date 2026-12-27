@@ -822,14 +822,14 @@ module.exports = grammar ({
     set_comparison: $ => seq(
       field("left", choice($.arithmetic_expr, $.annotation_expr, $.atom)),
       field("operator", choice("in", "subset", "subsetEq", "supset", "supsetEq")),
-      field("right", choice($.annotation_expr, $.atom))
+      field("right", choice($.arithmetic_expr, $.annotation_expr, $.atom))
     ),
 
     // Sequence comparisons: 's substring t' / 's subsequence t', return boolean
     sequence_comparison: $ => seq(
       field("left", choice($.arithmetic_expr, $.annotation_expr, $.atom)),
       field("operator", choice("substring", "subsequence")),
-      field("right", choice($.annotation_expr, $.atom))
+      field("right", choice($.arithmetic_expr, $.annotation_expr, $.atom))
     ),
 
     all_different_comparison: $ => prec(-10, seq(
@@ -1039,9 +1039,10 @@ module.exports = grammar ({
 
     // TODO: add unary set operation support (powerSet)
     set_operation: $ => prec.left(seq(
-      field("left", $.atom),
+      // A difference in brackets is a sub_arith_expr, e.g. `(a - b) union c`.
+      field("left", choice($.atom, $.sub_arith_expr)),
       field("operator", choice("union", "intersect")),
-      field("right", $.atom)
+      field("right", choice($.atom, $.sub_arith_expr))
     )),
 
     annotation_expr: $ => prec(25, choice(

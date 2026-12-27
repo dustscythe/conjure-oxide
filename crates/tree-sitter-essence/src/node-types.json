@@ -5714,6 +5714,10 @@
             "named": true
           },
           {
+            "type": "arithmetic_expr",
+            "named": true
+          },
+          {
             "type": "atom",
             "named": true
           }
@@ -5897,6 +5901,10 @@
             "named": true
           },
           {
+            "type": "arithmetic_expr",
+            "named": true
+          },
+          {
             "type": "atom",
             "named": true
           }
@@ -5973,6 +5981,10 @@
           {
             "type": "atom",
             "named": true
+          },
+          {
+            "type": "sub_arith_expr",
+            "named": true
           }
         ]
       },
@@ -5996,6 +6008,10 @@
         "types": [
           {
             "type": "atom",
+            "named": true
+          },
+          {
+            "type": "sub_arith_expr",
             "named": true
           }
         ]

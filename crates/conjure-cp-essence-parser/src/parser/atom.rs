@@ -1172,18 +1172,6 @@ fn parse_index_or_slice(
     ctx: &mut ParseContext,
     node: &Node,
 ) -> Result<Option<Expression>, FatalParseError> {
-    // add error and return early if we're in a set context, since indexing/slicing doesn't produce sets
-    if ctx.typechecking_context == TypecheckingContext::Set {
-        ctx.record_error(RecoverableParseError::new(
-            format!(
-                "Type error: {}\n\tExpected: set\n\tGot: index or slice",
-                ctx.source_code[node.start_byte()..node.end_byte()].trim()
-            ),
-            Some(node.range()),
-        ));
-        return Ok(None);
-    }
-
     // An aggregate constrains the projected elements. Its input can still
     // have whole rows before the selectors remove the other axes.
     let saved_context = ctx.typechecking_context;
@@ -1389,13 +1377,17 @@ fn typecheck_result(
         && return_type != expected
         && return_type != ReturnType::Unknown
     {
-        Some((expected, return_type))
+        Some((expected.to_string(), return_type))
+    } else if context == TypecheckingContext::Set
+        && !matches!(return_type, ReturnType::Set(_) | ReturnType::Unknown)
+    {
+        Some(("set".to_string(), return_type))
     } else if let Some(expected) = expected_scalar_type(inner_context)
         && let Some(element_type) = return_type.elem_type()
         && element_type != expected
         && element_type != ReturnType::Unknown
     {
-        Some((expected, element_type))
+        Some((expected.to_string(), element_type))
     } else {
         None
     };
