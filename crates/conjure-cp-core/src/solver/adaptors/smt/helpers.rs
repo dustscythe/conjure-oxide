@@ -95,8 +95,12 @@ pub fn domain_to_sort(domain: &GroundDomain, ints: IntTheory) -> SolverResult<(S
         (_, GroundDomain::Set(attr, elem_domain)) => {
             let (val_sort, _) = domain_to_sort(elem_domain, ints)?;
 
-            // Restrict the size of the set
+            // Restrict the size of the set, and its members to the element domain: a Z3 set may
+            // otherwise hold any integer, so `0 in x[1]` could be true of a set of int(1..2).
             let member_asts = domain_to_ast_vec(ints, elem_domain)?;
+            let allowed = member_asts
+                .iter()
+                .fold(Set::empty(&val_sort), |allowed, member| allowed.add(member));
             let attr_size = attr.size.clone();
             let restrict_fn = move |ast: &Dynamic| {
                 let set = ast.as_set().unwrap();
@@ -105,7 +109,7 @@ pub fn domain_to_sort(domain: &GroundDomain, ints: IntTheory) -> SolverResult<(S
                     .map(|val| set.member(val).ite(&Int::from(1), &Int::from(0)))
                     .collect();
                 let size = Int::add(&is_member);
-                match attr_size {
+                let size_allowed = match attr_size {
                     Range::Single(n) => size.eq(Int::from(n)),
                     Range::UnboundedL(r) => size.le(Int::from(r)),
                     Range::UnboundedR(l) => size.ge(Int::from(l)),
@@ -113,7 +117,8 @@ pub fn domain_to_sort(domain: &GroundDomain, ints: IntTheory) -> SolverResult<(S
                         Bool::and(&[size.ge(Int::from(l)), size.le(Int::from(r))])
                     }
                     Range::Unbounded => Bool::from_bool(true),
-                }
+                };
+                Bool::and(&[set.set_subset(&allowed), size_allowed])
             };
 
             Ok((Sort::set(&val_sort), Box::new(restrict_fn)))
