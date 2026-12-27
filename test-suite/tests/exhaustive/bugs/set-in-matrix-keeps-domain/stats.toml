@@ -1,0 +1,56 @@
+expected-time = 1
+status = "ok"
+
+[[runs]]
+rewriter = "baseline"
+comprehension-expander = "auto"
+heuristic = "c"
+channelling = "no"
+seed = 0
+solver-seed = 0
+solver = "z3"
+case-name = "auto-baseline-heuristic-c"
+model-index = 0
+choice-path = []
+choices = []
+representations = ["MatrixArray"]
+sat-encoding-amo = []
+sat-encoding-cardinality = []
+sat-encoding-pb = []
+sat-encoding-table = []
+sat-encoding-element = []
+sat-encoding-alldifferent = []
+status = "ok"
+solution-limit = 0
+translation-time = 0.001537803
+solve-time = 0.022972524
+backend-time = 0.000593403
+search-time = 0.019250429
+solution-processing-time = 0.000195262
+
+[[runs]]
+rewriter = "optimised"
+comprehension-expander = "auto"
+heuristic = "c"
+channelling = "no"
+seed = 0
+solver-seed = 0
+solver = "z3"
+case-name = "auto-optimised-heuristic-c"
+model-index = 0
+choice-path = []
+choices = []
+representations = ["MatrixArray"]
+sat-encoding-amo = []
+sat-encoding-cardinality = []
+sat-encoding-pb = []
+sat-encoding-table = []
+sat-encoding-element = []
+sat-encoding-alldifferent = []
+status = "ok"
+solution-limit = 0
+translation-time = 0.001023218
+solve-time = 0.018377346
+backend-time = 0.000516105
+search-time = 0.017491042
+solution-processing-time = 0.000188219
