@@ -515,20 +515,23 @@ fn cnf_int_abs(expr: &Expr, symbols: &SymbolTable) -> ApplicationResult {
         cmp::max(min.abs(), max.abs()),
     );
 
-    let binding = validate_log_int_operands(vec![expr.as_ref().clone()], None)?;
-    let [bits] = binding.as_slice() else {
+    let mut binding = validate_log_int_operands(vec![expr.as_ref().clone()], None)?;
+    let [bits] = binding.as_mut_slice() else {
         return Err(RuleNotApplicable);
     };
+    // The absolute value of the smallest code needs one more bit: -8 is 1000, but 8 is 01000.
+    if bits.len() < bit_magnitude(range.1) {
+        let sign = bits.last().cloned().ok_or(RuleNotApplicable)?;
+        bits.push(sign);
+    }
 
     let mut new_sat_decisions = vec![];
     let mut new_symbols = symbols.clone();
 
     let mut result = vec![];
 
-    // How does this handle negatives edge cases: -(-8) = 8, an extra bit is needed
-
     // invert bits
-    for bit in bits {
+    for bit in bits.iter() {
         result.push(tseytin_not(
             bit.clone(),
             &mut new_sat_decisions,
